@@ -1,4 +1,4 @@
-"""Configuration management for the Second Opinion MCP Server v2.2.0."""
+"""Configuration management for the Second Opinion MCP Server v2.4.0."""
 
 import logging
 import os
@@ -93,20 +93,22 @@ class Config:
     # API key loaded at module level to avoid @classmethod @property issues in Python 3.14
     GEMINI_API_KEY: Optional[str] = _gemini_api_key_secret.get_secret_value()
 
-    # Model Selection Strategy
-    # Primary: Gemini 3.6 Flash (replaced 3.5 Flash July 2026, 17% output price cut)
-    # Fallback: Gemini 3.1 Pro Preview (stable, proven; GA ID unverified - issue #3)
-    GEMINI_MODEL_PRIMARY: str = "gemini-3.6-flash"
-    GEMINI_MODEL_FALLBACK: str = "gemini-3.1-pro-preview"
+    # Single-model reviews use Hydrogen: same price as Gemini 3.6/3.8 Flash from
+    # 2027-01-01. All ids below answered a live request on 2026-12-31.
+    GEMINI_MODEL_PRIMARY: str = "gemini-4-hydrogen"
+    GEMINI_MODEL_FALLBACK: str = "gemini-3.8-flash"
 
     # For image/visual analysis (e.g., Playwright screenshots)
-    GEMINI_MODEL_IMAGE: str = "gemini-3-pro-image-preview"
+    GEMINI_MODEL_IMAGE: str = "gemini-3-pro-image"
 
-    # Gemini API Pricing (per million tokens) - Updated 2026-07
+    # Gemini API Pricing (per million tokens) - Updated 2026-12-31
+    # gemini-3.8-flash is half this price until 2026-12-31; the later rate is used.
     GEMINI_PRICING: Dict[str, Dict[str, float]] = {
-        "gemini-3.6-flash": {"input": 1.50, "output": 7.50},
-        "gemini-3.1-pro-preview": {"input": 2.00, "output": 12.00},
-        "gemini-3-pro-image-preview": {"input": 2.50, "output": 10.00},
+        "gemini-4-carbon": {"input": 4.00, "output": 20.00},
+        "gemini-4-neon": {"input": 3.00, "output": 15.00},
+        "gemini-4-hydrogen": {"input": 1.50, "output": 7.50},
+        "gemini-3.8-flash": {"input": 1.50, "output": 7.50},
+        "gemini-3-pro-image": {"input": 2.00, "output": 12.00},
     }
 
     # ==========================================================================
@@ -115,51 +117,23 @@ class Config:
     # API key loaded at module level to avoid @classmethod @property issues in Python 3.14
     OPENAI_API_KEY: Optional[str] = _openai_api_key_secret.get_secret_value()
 
-    # OpenAI Models - Updated July 2026
-    # GPT-5.4 family (default; gpt-5.5 retired: legacy pricing $5/$30 and stale
-    # config rates made it ~3x more expensive than tracked - issue #3. GPT-5.6
-    # deliberately avoided: open usage.output_tokens inflation bug on Sol/Terra)
-    OPENAI_MODEL_GPT54: str = "gpt-5.4"
-    OPENAI_MODEL_GPT54_MINI: str = "gpt-5.4-mini"
-
-    # GPT-4o family (multimodal, fast)
-    OPENAI_MODEL_GPT4O: str = "gpt-4o"
-    OPENAI_MODEL_GPT4O_MINI: str = "gpt-4o-mini"
-
-    # Codex models (use Responses API)
-    OPENAI_MODEL_CODEX: str = "gpt-5.3-codex"
-    OPENAI_MODEL_CODEX_MAX: str = "gpt-5.3-codex"
-    OPENAI_MODEL_CODEX_MINI: str = "gpt-5.2-codex"
-    OPENAI_MODEL_O3: str = "o3"
-    OPENAI_MODEL_O4_MINI: str = "o4-mini"
-
-    # GPT-5.2 models
-    OPENAI_MODEL_GPT52: str = "gpt-5.2"
-    OPENAI_MODEL_GPT52_MINI: str = "gpt-5.2-mini"
-
-    # For image/visual analysis
-    OPENAI_MODEL_IMAGE: str = "gpt-4o"
+    # OpenAI Models - Updated 2026-12-31. OpenAI recommends Sol for most work,
+    # including as the replacement for the codex models and o3.
+    OPENAI_MODEL_ASTRA: str = "gpt-6.3-astra"
+    OPENAI_MODEL_SOL: str = "gpt-6.2-sol"
+    OPENAI_MODEL_TERRA: str = "gpt-6.1-terra"
+    OPENAI_MODEL_LUNA: str = "gpt-6-luna"
 
     # Fallback
-    OPENAI_MODEL_FALLBACK: str = "gpt-4o-mini"
+    OPENAI_MODEL_FALLBACK: str = "gpt-6.1-terra"
 
-    # OpenAI API Pricing (per million tokens) - Updated 2026-07
+    # OpenAI API Pricing (per million tokens) - Updated 2026-12-31
+    # Requests over 272K input tokens cost 2x input / 1.5x output (not tracked).
     OPENAI_PRICING: Dict[str, Dict[str, float]] = {
-        # GPT-5.4 family
-        "gpt-5.4": {"input": 2.50, "output": 15.00},
-        "gpt-5.4-mini": {"input": 0.75, "output": 4.50},
-        # GPT-4o family
-        "gpt-4o": {"input": 2.50, "output": 10.00},
-        "gpt-4o-mini": {"input": 0.15, "output": 0.60},
-        # Codex models (use Responses API)
-        "gpt-5.3-codex": {"input": 1.75, "output": 14.00},
-        "gpt-5.2-codex": {"input": 1.75, "output": 14.00},
-        # Reasoning models (use Responses API)
-        "o3": {"input": 2.00, "output": 8.00},
-        "o4-mini": {"input": 1.10, "output": 4.40},
-        # GPT-5.2 models
-        "gpt-5.2": {"input": 1.75, "output": 14.00},
-        "gpt-5.2-mini": {"input": 0.25, "output": 2.00},
+        "gpt-6.3-astra": {"input": 8.00, "output": 40.00},
+        "gpt-6.2-sol": {"input": 2.00, "output": 10.00},
+        "gpt-6.1-terra": {"input": 1.00, "output": 5.00},
+        "gpt-6-luna": {"input": 0.10, "output": 0.50},
     }
 
     # ==========================================================================
@@ -168,21 +142,20 @@ class Config:
     # API key loaded at module level to avoid @classmethod @property issues in Python 3.14
     ANTHROPIC_API_KEY: Optional[str] = _anthropic_api_key_secret.get_secret_value()
 
-    # Anthropic Claude Models - Updated July 2026 (Claude 5 family - issue #3)
-    ANTHROPIC_MODEL_SONNET: str = "claude-sonnet-5"
-    ANTHROPIC_MODEL_HAIKU: str = "claude-haiku-4-5-20251001"
-    ANTHROPIC_MODEL_OPUS: str = "claude-opus-5"
+    # Anthropic Claude Models - Updated 2026-12-31
+    ANTHROPIC_MODEL_SONNET: str = "claude-sonnet-5-5"
+    ANTHROPIC_MODEL_HAIKU: str = "claude-haiku-5-5"
+    ANTHROPIC_MODEL_OPUS: str = "claude-opus-5-5"
 
     # Fallback
-    ANTHROPIC_MODEL_FALLBACK: str = "claude-haiku-4-5-20251001"
+    ANTHROPIC_MODEL_FALLBACK: str = "claude-haiku-5-5"
 
-    # Anthropic API Pricing (per million tokens) - Updated 2026-07
-    # Note: claude-sonnet-5 has intro pricing $2/$10 through 2026-08-31; the
-    # standard rate below is used so cost tracking never under-counts.
+    # Anthropic API Pricing (per million tokens) - Updated 2026-12-31
+    # Haiku 5.5 costs 5x this for prompts over 100K tokens (not tracked).
     ANTHROPIC_PRICING: Dict[str, Dict[str, float]] = {
-        "claude-opus-5": {"input": 5.00, "output": 25.00},
-        "claude-sonnet-5": {"input": 3.00, "output": 15.00},
-        "claude-haiku-4-5-20251001": {"input": 1.00, "output": 5.00},
+        "claude-opus-5-5": {"input": 4.00, "output": 20.00},
+        "claude-sonnet-5-5": {"input": 2.00, "output": 10.00},
+        "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
     }
 
     # ==========================================================================
@@ -206,116 +179,74 @@ class Config:
     # ==========================================================================
     # All models available for second opinion consultation
     AVAILABLE_MODELS: Dict[str, Dict[str, Any]] = {
-        # Gemini models
-        "gemini-flash": {
+        "gemini-carbon": {
             "provider": "gemini",
-            "model_id": "gemini-3.6-flash",
-            "display_name": "Gemini 3.6 Flash",
-            "description": "Google's fast default; replaced 3.5 Flash July 2026",
+            "model_id": "gemini-4-carbon",
+            "display_name": "Gemini 4 Carbon",
+            "description": "Google's most capable reasoning model, for complex software engineering",
             "free": False,
         },
-        "gemini-3-pro": {
+        "gemini-neon": {
             "provider": "gemini",
-            "model_id": "gemini-3.1-pro-preview",
-            "display_name": "Gemini 3.1 Pro",
-            "description": "Stable fallback until Gemini 3.5 Pro launches",
+            "model_id": "gemini-4-neon",
+            "display_name": "Gemini 4 Neon",
+            "description": "Near the top of the Gemini range, with faster answers",
             "free": False,
         },
-        # Anthropic Claude models
-        "claude-sonnet": {
-            "provider": "anthropic",
-            "model_id": "claude-sonnet-5",
-            "display_name": "Claude Sonnet 5",
-            "description": "Near-Opus coding quality at Sonnet cost; excellent for code review",
-            "free": False,
-        },
-        "claude-haiku": {
-            "provider": "anthropic",
-            "model_id": "claude-haiku-4-5-20251001",
-            "display_name": "Claude Haiku 4.5",
-            "description": "Fastest Claude, cost-effective for simpler tasks",
+        "gemini-hydrogen": {
+            "provider": "gemini",
+            "model_id": "gemini-4-hydrogen",
+            "display_name": "Gemini 4 Hydrogen",
+            "description": "Fast, for everyday coding; default for single-model reviews",
             "free": False,
         },
         "claude-opus": {
             "provider": "anthropic",
-            "model_id": "claude-opus-5",
-            "display_name": "Claude Opus 5",
-            "description": "Most capable Claude at Opus-tier price, 1M context",
+            "model_id": "claude-opus-5-5",
+            "display_name": "Claude Opus 5.5",
+            "description": "The current Opus, 1M context",
             "free": False,
         },
-        # OpenAI GPT-5.4 family (gpt-5.5 retired - legacy $5/$30 pricing, issue #3)
-        "gpt-5.4": {
-            "provider": "openai",
-            "model_id": "gpt-5.4",
-            "display_name": "GPT-5.4",
-            "description": "Default OpenAI model; stable billing, half the cost of gpt-5.5",
+        "claude-sonnet": {
+            "provider": "anthropic",
+            "model_id": "claude-sonnet-5-5",
+            "display_name": "Claude Sonnet 5.5",
+            "description": "Everyday coding and review at half the cost of Opus",
             "free": False,
         },
-        "gpt-5.4-mini": {
-            "provider": "openai",
-            "model_id": "gpt-5.4-mini",
-            "display_name": "GPT-5.4 Mini",
-            "description": "Cost-effective GPT-5.4 variant, good for fan-out reviews",
+        "claude-haiku": {
+            "provider": "anthropic",
+            "model_id": "claude-haiku-5-5",
+            "display_name": "Claude Haiku 5.5",
+            "description": "Lowest-cost Claude, for simpler tasks",
             "free": False,
         },
-        # OpenAI GPT-4o family
-        "gpt-4o": {
+        "gpt-astra": {
             "provider": "openai",
-            "model_id": "gpt-4o",
-            "display_name": "GPT-4o",
-            "description": "Fast multimodal model, great for code",
+            "model_id": "gpt-6.3-astra",
+            "display_name": "GPT-6.3 Astra",
+            "description": "OpenAI's flagship for the hardest problems; 4x the cost of Sol",
             "free": False,
         },
-        "gpt-4o-mini": {
+        "gpt-sol": {
             "provider": "openai",
-            "model_id": "gpt-4o-mini",
-            "display_name": "GPT-4o Mini",
-            "description": "Fast, cost-effective for simpler tasks",
+            "model_id": "gpt-6.2-sol",
+            "display_name": "GPT-6.2 Sol",
+            "description": "OpenAI's recommended model for most work, including coding",
             "free": False,
         },
-        # OpenAI Codex models (uses Responses API)
-        "codex": {
+        "gpt-terra": {
             "provider": "openai",
-            "model_id": "gpt-5.3-codex",
-            "display_name": "GPT-5.3 Codex",
-            "description": "Default Codex model for coding tasks",
+            "model_id": "gpt-6.1-terra",
+            "display_name": "GPT-6.1 Terra",
+            "description": "Fast and efficient; half the cost of Sol",
             "free": False,
         },
-        "codex-mini": {
+        "gpt-luna": {
             "provider": "openai",
-            "model_id": "gpt-5.2-codex",
-            "display_name": "GPT-5.2 Codex",
-            "description": "Cost-effective coding model",
-            "free": False,
-        },
-        # OpenAI reasoning models
-        "o3": {
-            "provider": "openai",
-            "model_id": "o3",
-            "display_name": "o3",
-            "description": "Advanced reasoning, powers Codex agent",
-            "free": False,
-        },
-        "o4-mini": {
-            "provider": "openai",
-            "model_id": "o4-mini",
-            "display_name": "o4-mini",
-            "description": "Fast reasoning model, successor to o3-mini",
-            "free": False,
-        },
-        # GPT-5.2 models
-        "gpt-5.2": {
-            "provider": "openai",
-            "model_id": "gpt-5.2",
-            "display_name": "GPT-5.2",
-            "description": "Strong GPT model, excellent reasoning",
-            "free": False,
-        },
-        "gpt-5.2-mini": {
-            "provider": "openai",
-            "model_id": "gpt-5.2-mini",
-            "display_name": "GPT-5.2 Mini",
-            "description": "Cost-effective GPT-5.2 variant",
+            "model_id": "gpt-6-luna",
+            "display_name": "GPT-6 Luna",
+            "description": "Lowest-cost OpenAI model, for focused tasks",
             "free": False,
         },
         # Local Ollama-served model (keyless, zero cost)
@@ -335,12 +266,30 @@ class Config:
     # Strong cross-provider fan-out across the reliable providers (Gemini/OpenAI)
     # plus the free local model.
     DEFAULT_MODELS: List[str] = [
-        "gemini-3-pro",
-        "gpt-5.2",
-        "codex",
-        "o4-mini",
+        "gemini-carbon",
+        "gpt-sol",
+        "gpt-terra",
         "qwen-local",
     ]
+
+    # Older keys keep working, pointed at the current model for the same role.
+    MODEL_ALIASES: Dict[str, str] = {
+        "gemini-3-pro": "gemini-carbon",
+        "gemini-2.5-pro": "gemini-carbon",
+        "gemini-flash": "gemini-hydrogen",
+        "codex": "gpt-sol",
+        "codex-max": "gpt-sol",
+        "o1": "gpt-sol",
+        "o3": "gpt-sol",
+        "gpt-5.2": "gpt-sol",
+        "gpt-5.4": "gpt-sol",
+        "codex-mini": "gpt-terra",
+        "o4-mini": "gpt-terra",
+        "gpt-5.2-mini": "gpt-terra",
+        "gpt-5.4-mini": "gpt-terra",
+        "gpt-4o": "gpt-luna",
+        "gpt-4o-mini": "gpt-luna",
+    }
 
     # Always-on opinions: model keys merged into EVERY consultation, even when
     # the caller specifies an explicit model list. Comma-separated env override;
@@ -371,7 +320,7 @@ class Config:
 
     # Verbosity-driven output token limits
     VERBOSITY_MAX_TOKENS: Dict[str, int] = {
-        "brief": 4096,
+        "brief": 16384,       # includes thinking, which current models always do
         "detailed": 49152,    # 48K
         "in_depth": 65536,    # 64K
     }
@@ -394,7 +343,7 @@ class Config:
 
     # Server Configuration
     SERVER_NAME: str = "second-opinion-server"
-    SERVER_VERSION: str = "2.3.0"  # Local Ollama provider + always-consult models
+    SERVER_VERSION: str = "2.4.0"  # December 2026 models, aliases for older keys
 
     # HTTP/SSE Transport Configuration (with safe parsing)
     SERVER_HOST: str = os.getenv("MCP_SERVER_HOST", "127.0.0.1")
@@ -505,6 +454,11 @@ class Config:
                     f"{env_var} not set - {name} models will be unavailable. "
                     f"Get your API key from {url}"
                 )
+
+    @classmethod
+    def resolve_model_keys(cls, keys: List[str]) -> List[str]:
+        """Map older keys to current ones and drop the duplicates that creates."""
+        return list(dict.fromkeys(cls.MODEL_ALIASES.get(k, k) for k in keys))
 
     @classmethod
     def get_available_model_keys(cls) -> List[str]:
