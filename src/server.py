@@ -314,6 +314,8 @@ async def _try_gemini_model(prompt: str, model_name: str, max_tokens: int = Conf
                 logger.debug(f"Received chunk: {len(chunk.text)} chars")
 
         result = "".join(full_response)
+        if not result:
+            raise RuntimeError(f"{model_name} returned no text")
         logger.info(f"Completed streaming response from {model_name}: {len(result)} chars")
         return result, model_name
 
@@ -337,7 +339,7 @@ async def get_openai_streaming_response(
 
     Args:
         prompt: The prompt to send to OpenAI
-        model_name: The model to use (e.g., gpt-5.2-codex, gpt-5.2)
+        model_name: The model to use (e.g., gpt-6.2-sol)
         max_tokens: Maximum output tokens
 
     Returns:
@@ -402,12 +404,10 @@ async def _try_openai_model(prompt: str, model_name: str, max_tokens: int = Conf
     try:
         logger.info(f"Sending request to OpenAI {model_name}")
 
-        # Codex, GPT-5.4/5.5, o3, and o4-mini models use the Responses API
-        # (gpt-5.5 kept for pass-through even though it is no longer a default)
-        uses_responses_api = any(x in model_name.lower() for x in ["codex", "gpt-5.4", "gpt-5.5", "o3", "o4-mini"])
+        # Everything current uses the Responses API; only GPT-4-era models do not.
+        uses_responses_api = not model_name.lower().startswith("gpt-4")
 
         if uses_responses_api:
-            # Use Responses API for Codex models
             return await _try_openai_responses_api(prompt, model_name, max_tokens=max_tokens)
         else:
             # Use Chat Completions API for other models
@@ -458,7 +458,7 @@ async def _try_openai_chat_api(prompt: str, model_name: str, max_tokens: int = C
 async def _try_openai_responses_api(
     prompt: str, model_name: str, max_tokens: int = Config.MAX_TOKENS
 ) -> tuple[str, str]:
-    """Use Responses API for Codex, GPT-5.5, and reasoning models."""
+    """Use Responses API (all GPT-5 and later models)."""
     logger.info(f"Using Responses API for {model_name}")
 
     # Responses API uses a different endpoint and format
@@ -483,8 +483,9 @@ async def _try_openai_responses_api(
                         result += content_item.text
 
     if not result:
-        # Fallback: try to get any text representation
-        result = str(response.output) if response.output else "No response generated"
+        # Usually the whole output allowance went on reasoning.
+        reason = getattr(response.incomplete_details, "reason", None) or response.status
+        raise RuntimeError(f"{model_name} returned no text ({reason})")
 
     logger.info(f"Completed response from {model_name}: {len(result)} chars")
     return result, model_name
@@ -559,6 +560,12 @@ async def _try_anthropic_model(
             async for text in stream.text_stream:
                 result += text
                 logger.debug(f"Received chunk: {len(text)} chars")
+            final = await stream.get_final_message()
+
+        if final.stop_reason == "refusal":
+            raise RuntimeError(f"{model_name} declined this request")
+        if not result:
+            raise RuntimeError(f"{model_name} returned no text ({final.stop_reason})")
 
         logger.info(f"Completed streaming response from {model_name}: {len(result)} chars")
         return result, model_name
@@ -641,6 +648,7 @@ async def get_single_model_response(
         result["elapsed_seconds"] = round(perf_counter() - started_at, 3)
         return result
 
+    model_key = Config.MODEL_ALIASES.get(model_key, model_key)
     model_info = Config.AVAILABLE_MODELS.get(model_key)
     if not model_info:
         return _with_elapsed({
@@ -733,6 +741,8 @@ async def get_single_model_response(
             "provider": provider,
             "response": response,
             "success": True,
+            # Set when the requested model failed and another one answered.
+            "fallback_from": model_id if model_used != model_id else None,
             "tokens": {
                 "input": input_tokens,
                 "output": output_tokens,
@@ -778,6 +788,8 @@ async def get_multi_model_responses(
     for extra_key in Config.ALWAYS_CONSULT_MODELS:
         if extra_key not in model_keys:
             model_keys = [*model_keys, extra_key]
+
+    model_keys = Config.resolve_model_keys(model_keys)
 
     # Filter to only available models
     available_keys = Config.get_available_model_keys()
@@ -1204,12 +1216,10 @@ async def health_check() -> dict:
         # OpenAI
         "openai_configured": has_openai,
         "openai_models": {
-            "codex": Config.OPENAI_MODEL_CODEX,
-            "codex_max": Config.OPENAI_MODEL_CODEX_MAX,
-            "codex_mini": Config.OPENAI_MODEL_CODEX_MINI,
-            "o4_mini": Config.OPENAI_MODEL_O4_MINI,
-            "gpt52": Config.OPENAI_MODEL_GPT52,
-            "gpt52_mini": Config.OPENAI_MODEL_GPT52_MINI,
+            "astra": Config.OPENAI_MODEL_ASTRA,
+            "sol": Config.OPENAI_MODEL_SOL,
+            "terra": Config.OPENAI_MODEL_TERRA,
+            "luna": Config.OPENAI_MODEL_LUNA,
         } if has_openai else None,
         # Anthropic
         "anthropic_configured": has_anthropic,
@@ -1266,6 +1276,7 @@ async def list_available_models() -> dict:
     return {
         "available_models": models,
         "default_models": Config.DEFAULT_MODELS,
+        "aliases": Config.MODEL_ALIASES,
         "gemini_configured": bool(Config.GEMINI_API_KEY),
         "openai_configured": bool(Config.OPENAI_API_KEY),
         "anthropic_configured": bool(Config.ANTHROPIC_API_KEY),
@@ -1288,7 +1299,7 @@ async def get_multi_model_second_opinion(
     Args:
         code: Code to review
         language: Programming language (e.g., "python", "javascript")
-        models: Model keys to consult (e.g., ["gemini-3-pro", "codex"])
+        models: Model keys to consult (e.g., ["gemini-carbon", "gpt-sol"])
         context: What the code should do
         error_messages: Error messages encountered
         issue_description: Specific issue or challenge
